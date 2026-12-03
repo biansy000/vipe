@@ -113,6 +113,12 @@ class SLAMConfig(BaseConfigSchema):
         ge=0.0,
         description="Frontend motion threshold below which the second-newest keyframe is removed.",
     )
+    max_keyframe_gap: int = Field(
+        default=0,
+        ge=0,
+        description="Keep the second-newest keyframe, even below keyframe_thresh, when removing it would leave more "
+        "than this many frames between its neighbours. 0 disables the limit.",
+    )
     frontend_thresh: float = Field(ge=0.0, description="Distance threshold for adding frontend proximity edges.")
     frontend_window: int = Field(ge=1, description="Number of recent keyframes kept active in the frontend window.")
     frontend_radius: int = Field(ge=1, description="Frame-neighborhood radius forced into the frontend graph.")
@@ -120,6 +126,11 @@ class SLAMConfig(BaseConfigSchema):
     seq_init: bool = Field(description="Initialize poses sequentially before regular graph optimization.")
     frontend_backend_iters: list[int] = Field(
         description="Accepted-keyframe counts at which the backend runs during frontend initialization."
+    )
+    reinit_after_backend: bool = Field(
+        default=False,
+        description="After each backend run at frontend_backend_iters, extrapolate the next keyframe's starting pose "
+        "again from the updated keyframe poses.",
     )
     backend_thresh: float = Field(ge=0.0, description="Distance threshold for adding backend proximity edges.")
     backend_radius: int = Field(ge=1, description="Frame-neighborhood radius forced into the backend graph.")

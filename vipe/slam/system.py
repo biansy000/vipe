@@ -285,6 +285,8 @@ class SLAMSystem:
             # to avoid large errors and local minima.
             if self.buffer.n_frames in self.config.frontend_backend_iters and is_keyframe:
                 self.backend.run_if_necessary(5, log=self.visualize)
+                if self.config.get("reinit_after_backend", False):
+                    self.frontend.reinit_next_pose()
 
         # Tracks can be determined earlier since it's fixed after frontend.
         if self.visualize:

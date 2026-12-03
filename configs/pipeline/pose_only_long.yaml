@@ -32,6 +32,8 @@ slam:
   optimize_intrinsics: ${neq:${..init.intrinsics},"gt"}
   # Sliding-window recipe: the keyframe buffer holds only a live window, so GPU
   # memory stays O(window) instead of O(sequence length). See SlamWindowConfig.
+  # The keyframe-gap limit is only tested with the standard SLAM system, not the sliding window.
+  max_keyframe_gap: 0
   window:
     max_keyframes: 512
     retire_chunk: 128

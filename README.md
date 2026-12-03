@@ -17,6 +17,23 @@ ViPE estimates camera intrinsics, camera motion, and dense near-metric depth map
   <a href="https://research.nvidia.com/labs/sil/projects/metrictrail/"><img src="https://img.shields.io/badge/MetricTrail%20Project%20Page-76B900?logo=nvidia&logoColor=white" alt="MetricTrail Project Page"/></a>
 </p>
 
+## Changes in this fork
+
+Two SLAM frontend fixes, on by default in `configs/slam/default.yaml` (the pipelines that use the standard SLAM
+system: `default`, `pose_only`, `panorama`, ...); `pose_only_long` keeps upstream behavior.
+
+- `reinit_after_backend: true`: after each backend run at `frontend_backend_iters`, the next keyframe's starting pose
+  is extrapolated again from the updated keyframe poses. Before, a backend that moved the keyframes a lot left the next
+  keyframe to start from a stale pose (about 50° off in one case), and it converged to a wrong pose that was never
+  repaired.
+- `max_keyframe_gap: 30`: a keyframe is kept, even below `keyframe_thresh`, when removing it would leave more than 30
+  frames between its neighbours. Before, a nearly static camera on a changing scene left the map with no keyframe for
+  94 frames in one case, and the global BA then placed the later block at a wrong rotation.
+
+On 25 EMDB sequences (camera against the EMDB camera), mean ATE went from 0.87% to 0.39%; the two sequences where
+upstream ViPE failed went from 9.08% and 4.57% to 1.08% and 0.53%, and the worst frame-to-frame rotation error from
+26° to 1.9°. Set both options to their upstream values (`false`, `0`) to get upstream ViPE.
+
 ## News
 
 - **2026/11**: Add support to run [Depth Pro 2](https://github.com/apple-aiml-research/ml-depth-pro-2) for both ViPE and ViPE-Long. The inference speed is around 16 FPS for Depth Pro L and 14 FPS for Depth Pro H+, compared with 12 FPS for MoGe-2. We summarize the pose results here:

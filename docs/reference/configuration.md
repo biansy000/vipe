@@ -194,12 +194,14 @@ DROID-style SLAM frontend, backend, map extraction, and metric-depth options.
 | `filter_thresh` | float | required | >= 0.0 | Motion-filter threshold for accepting an incoming frame as a candidate keyframe. |
 | `warmup` | int | required | >= 0 | Number of accepted keyframes used before regular frontend updates begin. |
 | `keyframe_thresh` | float | required | >= 0.0 | Frontend motion threshold below which the second-newest keyframe is removed. |
+| `max_keyframe_gap` | int | `0` | >= 0 | Keep the second-newest keyframe, even below keyframe_thresh, when removing it would leave more than this many frames between its neighbours. 0 disables the limit. |
 | `frontend_thresh` | float | required | >= 0.0 | Distance threshold for adding frontend proximity edges. |
 | `frontend_window` | int | required | >= 1 | Number of recent keyframes kept active in the frontend window. |
 | `frontend_radius` | int | required | >= 1 | Frame-neighborhood radius forced into the frontend graph. |
 | `frontend_nms` | int | required | >= 1 | Non-max suppression radius for frontend proximity edges. |
 | `seq_init` | bool | required | - | Initialize poses sequentially before regular graph optimization. |
 | `frontend_backend_iters` | list[int] | required | - | Accepted-keyframe counts at which the backend runs during frontend initialization. |
+| `reinit_after_backend` | bool | `false` | - | After each backend run at frontend_backend_iters, extrapolate the next keyframe's starting pose again from the updated keyframe poses. |
 | `backend_thresh` | float | required | >= 0.0 | Distance threshold for adding backend proximity edges. |
 | `backend_radius` | int | required | >= 1 | Frame-neighborhood radius forced into the backend graph. |
 | `backend_nms` | int | required | >= 1 | Non-max suppression radius for backend proximity edges. |

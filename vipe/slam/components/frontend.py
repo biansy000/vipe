@@ -65,6 +65,43 @@ class SLAMFrontend:
         self.frontend_thresh = args.frontend_thresh
         self.frontend_radius = args.frontend_radius
         self.has_init_pose = args.has_init_pose
+        # 0 disables the limit (upstream behavior).
+        self.max_keyframe_gap = args.get("max_keyframe_gap", 0)
+
+    def __keyframe_gap_too_large(self) -> bool:
+        """Whether removing keyframe t1-2 would leave more than max_keyframe_gap frames between t1-3 and t1-1.
+
+        The removal test in __update only measures the camera motion between t1-3 and t1-2, so it cannot see the
+        scene itself change. When the camera nearly stops while the scene changes (a person opening a curtain),
+        every candidate can be removed and the map keeps no keyframe for a long stretch; the global BA can then
+        place the later block at a wrong rotation. Candidates still come from the motion filter, so a static camera
+        on a static scene gets no extra keyframes.
+        """
+        if self.max_keyframe_gap <= 0:
+            return False
+        anchor = int(self.video.tstamp[self.t1 - 3].item())
+        newest = int(self.video.tstamp[self.t1 - 1].item())
+        return newest - anchor > self.max_keyframe_gap
+
+    @torch.no_grad()
+    def reinit_next_pose(self):
+        """Extrapolate the next keyframe's starting pose again from the current keyframe poses.
+
+        __update sets the pose of slot n_frames by extrapolating the last two keyframes at constant speed. A backend
+        run during the first pass (frontend_backend_iters) can move those keyframes a lot, as it also optimizes the
+        intrinsics, but it never touches that slot: the next keyframe would start from a stale pose, which can be
+        tens of degrees off and converge to a wrong pose that is never repaired. This repeats the same
+        extrapolation, and resets the slot's disparity the same way, from the updated poses.
+        """
+        n = int(self.video.n_frames)
+        if self.has_init_pose or n < 2:
+            return
+        p1 = SE3(self.video.poses[n - 2])
+        p2 = SE3(self.video.poses[n - 1])
+        w = (p2 * p1.inv()).log() * 0.5
+        self.video.poses[n] = (SE3.exp(w) * p2).data
+        for v in range(self.video.n_views):
+            self.video.disps[n, v] = self.video.disps[n - 1, v].mean()
 
     def __init_pose(self):
         assert self.t1 > 1
@@ -99,14 +136,15 @@ class SLAMFrontend:
         for _ in range(self.iters1):
             self.graph.update(use_inactive=True, fixed_motion=self.has_init_pose)
 
-        # remove frame t1-2 if it is too close to t1-3, so the new keyframes will be [t1-3, t1-1]
+        # remove frame t1-2 if it is too close to t1-3, so the new keyframes will be [t1-3, t1-1],
+        # unless that would leave a gap of more than max_keyframe_gap frames
         d = self.video.frame_distance_dense_disp(
             torch.tensor([self.t1 - 3], device=self.video.device),
             torch.tensor([self.t1 - 2], device=self.video.device),
             beta=self.beta,
             bidirectional=True,
         )
-        if d.max().item() < self.keyframe_thresh:
+        if d.max().item() < self.keyframe_thresh and not self.__keyframe_gap_too_large():
             self.graph.rm_second_newest_keyframe(self.t1 - 2)
             self.t1 -= 1
         else:
